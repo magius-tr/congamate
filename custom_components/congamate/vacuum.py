@@ -23,27 +23,13 @@ from .app.const import (
 MAX_BATTERY = 200
 
 
-async def async_setup_platform(
-    hass,
-    config,
-    async_add_entities,
-    discovery_info=None,
-):
-    """Set up one identity-ready Conga vacuum."""
-    if (
-        "instance" not in hass.data[DOMAIN]
-        or not discovery_info
-    ):
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Create the vacuum for the identity discovered by this config entry."""
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    identities = list(runtime["identities"].values())
+    if not identities:
         return
-
-    async_add_entities(
-        [
-            CongaVacuum(
-                hass.data[DOMAIN]["instance"],
-                discovery_info,
-            )
-        ]
-    )
+    async_add_entities([CongaVacuum(runtime["instance"], identities[0])])
 
 
 class CongaVacuum(StateVacuumEntity):

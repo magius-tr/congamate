@@ -10,7 +10,6 @@ import threading
 import time
 
 from homeassistant.components.camera import (
-    PLATFORM_SCHEMA,
     Camera,
 )
 from homeassistant.helpers.entity import DeviceInfo
@@ -19,7 +18,6 @@ from . import DOMAIN
 from .app.conga import Conga
 
 
-PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({})
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -35,43 +33,18 @@ def _storage_key(serial: str) -> str:
     ).hexdigest()[:24]
 
 
-async def async_setup_platform(
-    hass,
-    config,
-    async_add_entities,
-    discovery_info=None,
-):
-    """Set up one identity-ready Conga map entity."""
-    if (
-        "instance" not in hass.data[DOMAIN]
-        or not discovery_info
-    ):
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Restore the same serial-keyed persistent map as earlier releases."""
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    identities = list(runtime["identities"].values())
+    if not identities:
         return
-
-    serial = str(
-        discovery_info["serial"]
-    ).strip()
-
-    storage_dir = Path(
-        hass.config.path(
-            ".storage",
-            "congamate",
-            _storage_key(serial),
-        )
-    )
-
-    entity = CongaMapCamera(
-        hass.data[DOMAIN]["instance"],
-        discovery_info,
-        storage_dir,
-    )
-
-    # Restore a previous snapshot, capture any map that may already
-    # have arrived, and request a fresh map with listeners installed.
-    await hass.async_add_executor_job(
-        entity.bootstrap_map
-    )
-
+    identity = identities[0]
+    storage_dir = Path(hass.config.path(
+        ".storage", "congamate", _storage_key(str(identity["serial"]).strip())
+    ))
+    entity = CongaMapCamera(runtime["instance"], identity, storage_dir)
+    await hass.async_add_executor_job(entity.bootstrap_map)
     async_add_entities([entity])
 
 
